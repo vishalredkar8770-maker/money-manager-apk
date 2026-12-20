@@ -38,7 +38,7 @@ jobs:
       - name: Initialize Capacitor Android project
         run: |
           npm init -y
-          npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor-community/admob @capacitor/assets @capacitor/app
+          npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor-community/admob @capacitor/assets @capacitor/app@6
           npx cap init "Money Manager" "com.myapp.moneymanager" --web-dir=www
           npx cap add android
           mkdir -p assets
