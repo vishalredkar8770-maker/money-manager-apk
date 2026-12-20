@@ -43,7 +43,9 @@ jobs:
           npx cap add android
           mkdir -p assets
           cp money-manager-icon-512.png assets/icon-only.png
-          npx @capacitor/assets generate --android
+          cp money-manager-icon-512.png assets/icon-foreground.png
+          cp money-manager-icon-512.png assets/icon.png
+          npx @capacitor/assets generate --android --iconBackgroundColor '#4A148C'
           
 
       - name: Configure AdMob App ID in AndroidManifest.xml
