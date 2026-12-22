@@ -28,7 +28,7 @@ jobs:
         run: |
           if [ ! -f package.json ]; then
             npm init -y
-            npm install @capacitor/core @capacitor/cli @capacitor/android
+            npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
             cat << 'EOF' > capacitor.config.json
           {
             "appId": "com.vishalredkar.moneymanager",
@@ -36,19 +36,18 @@ jobs:
             "webDir": "www"
           }
           EOF
+          elif [ -f package-lock.json ]; then
+            npm ci
           else
-            if [ -f package-lock.json ]; then
-              npm ci
-            else
-              npm install
-            fi
+            npm install
           fi
 
-          if [ ! -d android ]; then
+          if [ ! -f android/capacitor.settings.gradle ]; then
+            rm -rf android
             npx cap add android
           fi
 
-          npx cap copy android || npx cap sync android
+          npx cap sync android
           mkdir -p android/app/src/main/assets/public
           if [ -f www/index.html ]; then
             cp -f www/index.html android/app/src/main/assets/public/index.html
