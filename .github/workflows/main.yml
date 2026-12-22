@@ -32,18 +32,29 @@ jobs:
             npm install
           fi
 
-      - name: Sync web assets to Android
+      - name: Prepare Android project & sync web assets
         run: |
-          if [ -f capacitor.config.json ] || [ -f capacitor.config.ts ]; then
-            npx cap copy android || npx cap sync android
+          if [ ! -d android ] && [ -f package.json ]; then
+            npx cap add android || true
           fi
-          if [ -d android/app/src/main/assets/public ] && [ -f www/index.html ]; then
-            cp -f www/index.html android/app/src/main/assets/public/index.html
+          if [ -d android ]; then
+            if [ -f capacitor.config.json ] || [ -f capacitor.config.ts ]; then
+              npx cap copy android || npx cap sync android || true
+            fi
+            mkdir -p android/app/src/main/assets/public
+            if [ -f www/index.html ]; then
+              cp -f www/index.html android/app/src/main/assets/public/index.html
+            fi
           fi
 
       - name: Build Debug APK
-        working-directory: android
-        run: chmod +x gradlew && ./gradlew assembleDebug
+        run: |
+          if [ -d android ]; then
+            cd android && chmod +x gradlew && ./gradlew assembleDebug
+          else
+            echo "No android/ directory found in repo; add Capacitor android project first."
+            exit 1
+          fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
