@@ -42,6 +42,15 @@ jobs:
             npm install
           fi
 
+          mkdir -p www
+          if [ ! -f www/index.html ] && [ -f index.html ]; then
+            cp -f index.html www/index.html
+          fi
+          if [ ! -f www/index.html ]; then
+            echo "ERROR: www/index.html is missing in the repository."
+            exit 1
+          fi
+
           if [ ! -f android/capacitor.settings.gradle ]; then
             rm -rf android
             npx cap add android
@@ -49,9 +58,7 @@ jobs:
 
           npx cap sync android
           mkdir -p android/app/src/main/assets/public
-          if [ -f www/index.html ]; then
-            cp -f www/index.html android/app/src/main/assets/public/index.html
-          fi
+          cp -f www/index.html android/app/src/main/assets/public/index.html
 
       - name: Build Debug APK
         working-directory: android
