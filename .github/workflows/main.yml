@@ -75,8 +75,21 @@ jobs:
           npm install --save-dev @capacitor/assets@3
           npx capacitor-assets generate --android --iconBackgroundColor '#3b1870' --iconBackgroundColorDark '#3b1870'
 
+      - name: Use permanent signing key
+        env:
+          KEY: ${{ secrets.SIGNING_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "ERROR: the SIGNING_KEY secret is missing."
+            exit 1
+          fi
+          mkdir -p "$HOME/.android"
+          echo "$KEY" | base64 -d > "$HOME/.android/debug.keystore"
+
       - name: Build Debug APK
         working-directory: android
+        env:
+          ANDROID_USER_HOME: /home/runner/.android
         run: chmod +x gradlew && ./gradlew assembleDebug
 
       - name: Upload APK artifact
