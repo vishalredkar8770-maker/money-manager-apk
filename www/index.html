@@ -582,7 +582,7 @@
       const PAGES = ['home', 'add', 'reports', 'budget', 'goals'];
       const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
       const SHORT_M = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-      const SHARE_URL = 'https://github.com/vishalredkar8770/money-manager-apk';
+      const SHARE_URL = 'https://drive.google.com/file/d/1LbwFU_F_JmcXq9MRkEPpmFsdDho56NrB/view?usp=sharing';
       const STATE_KEY = 'mm_state_v5';
       const AUTH_KEY = 'mm_auth_v5';
 
@@ -946,7 +946,7 @@
               time: "15 minutes"
             });
             $('otpBox').style.display = 'block';
-            toast('OTP sent to ' + contact);
+            toast('OTP sent to ' + contact + '. Check Spam folder too');
           } catch (err) {
             console.error(err);
             toast('Failed to send OTP email');
