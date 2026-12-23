@@ -1154,7 +1154,7 @@
 (async function () {
   var AdMob = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AdMob;
   if (!AdMob) return;
-  var TESTING = true; // keep true until you are ready for real ads
+  var TESTING = false; // true shows test ads
   try {
     await AdMob.initialize();
     await AdMob.showBanner({
