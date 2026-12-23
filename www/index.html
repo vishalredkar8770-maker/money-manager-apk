@@ -249,13 +249,7 @@
   </style>
 </head>
 <body>
-  <div class="ad-slot-top" id="adSlotTop">
-    <div class="ad-placeholder">
-      <span style="color:#2563eb;">Nice job!</span>
-      <span><span class="ad-badge">Test Ad</span> 320x50 Banner</span>
-      <span>AdMob</span>
-    </div>
-  </div>
+  <div class="ad-slot-top" id="adSlotTop"></div>
 
   <header id="mm-top-header">
     <div class="brand-left">
@@ -1156,5 +1150,22 @@
       });
     })();
   </script>
+<script>
+(async function () {
+  var AdMob = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AdMob;
+  if (!AdMob) return;
+  var TESTING = true; // keep true until you are ready for real ads
+  try {
+    await AdMob.initialize();
+    await AdMob.showBanner({
+      adId: TESTING ? 'ca-app-pub-3940256099942544/6300978111' : 'ca-app-pub-9679185953696845/6326405930',
+      adSize: 'BANNER',
+      position: 'TOP_CENTER',
+      margin: 0,
+      isTesting: TESTING
+    });
+  } catch (e) { console.error(e); }
+})();
+</script>
 </body>
 </html>
