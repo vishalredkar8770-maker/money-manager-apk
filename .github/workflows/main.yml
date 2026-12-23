@@ -47,6 +47,8 @@ jobs:
           # needed for Backup
           [ -d node_modules/@capacitor/filesystem ] || npm install @capacitor/filesystem@6
           [ -d node_modules/@capacitor/share ] || npm install @capacitor/share@6
+          # needed for ads
+          [ -d node_modules/@capacitor-community/admob ] || npm install @capacitor-community/admob@6
 
           mkdir -p www
           if [ ! -f www/index.html ] && [ -f index.html ]; then
@@ -63,6 +65,9 @@ jobs:
           fi
 
           npx cap sync android
+          MANIFEST=android/app/src/main/AndroidManifest.xml
+          grep -q "com.google.android.gms.ads.APPLICATION_ID" $MANIFEST || sed -i 's#</application>#    <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-9679185953696845~6461623956"/>\n    </application>#' $MANIFEST
+          grep -q "ca-app-pub-9679185953696845~6461623956" $MANIFEST
           mkdir -p android/app/src/main/assets/public
           cp -f www/index.html android/app/src/main/assets/public/index.html
 
