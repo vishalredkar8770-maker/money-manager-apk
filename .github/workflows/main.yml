@@ -44,6 +44,9 @@ jobs:
 
           # needed for the back button
           [ -d node_modules/@capacitor/app ] || npm install @capacitor/app@6
+          # needed for Backup
+          [ -d node_modules/@capacitor/filesystem ] || npm install @capacitor/filesystem@6
+          [ -d node_modules/@capacitor/share ] || npm install @capacitor/share@6
 
           mkdir -p www
           if [ ! -f www/index.html ] && [ -f index.html ]; then
