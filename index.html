@@ -1091,6 +1091,8 @@
           try { history.pushState({ mmExitGuard: true }, '', location.href); } catch (e) {}
         }
 
+        window.Capacitor?.Plugins?.App?.addListener('backButton', () => openExitResumePrompt());
+
         window.addEventListener('popstate', () => {
           openExitResumePrompt();
         });
