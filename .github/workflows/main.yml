@@ -47,6 +47,8 @@ jobs:
           # needed for Backup
           [ -d node_modules/@capacitor/filesystem ] || npm install @capacitor/filesystem@6
           [ -d node_modules/@capacitor/share ] || npm install @capacitor/share@6
+          # needed for reminders
+          [ -d node_modules/@capacitor/local-notifications ] || npm install @capacitor/local-notifications@6
           # needed for ads
           [ -d node_modules/@capacitor-community/admob ] || npm install @capacitor-community/admob@6
 
