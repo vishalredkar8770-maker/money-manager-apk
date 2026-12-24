@@ -1167,5 +1167,29 @@
   } catch (e) { console.error(e); }
 })();
 </script>
+<script>
+(function () {
+  var P = window.Capacitor && window.Capacitor.Plugins;
+  var N = P && P.LocalNotifications;
+  if (!N) return;
+  // every time the app is used, move the reminder to 24 hours from now
+  async function remind() {
+    try {
+      var perm = await N.checkPermissions();
+      if (perm.display !== 'granted') perm = await N.requestPermissions();
+      if (perm.display !== 'granted') return;
+      await N.cancel({ notifications: [{ id: 1 }] });
+      await N.schedule({ notifications: [{
+        id: 1,
+        title: 'Money Manager',
+        body: 'Don\u2019t forget to add your expenses today.',
+        schedule: { at: new Date(Date.now() + 24 * 60 * 60 * 1000), allowWhileIdle: true }
+      }] });
+    } catch (e) { console.error(e); }
+  }
+  remind();
+  if (P.App) P.App.addListener('appStateChange', remind);
+})();
+</script>
 </body>
 </html>
