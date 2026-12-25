@@ -49,8 +49,6 @@ jobs:
           [ -d node_modules/@capacitor/share ] || npm install @capacitor/share@6
           # needed for reminders
           [ -d node_modules/@capacitor/local-notifications ] || npm install @capacitor/local-notifications@6
-          # needed for voice
-          [ -d node_modules/@capacitor-community/speech-recognition ] || npm install @capacitor-community/speech-recognition@6
           # needed for ads
           [ -d node_modules/@capacitor-community/admob ] || npm install @capacitor-community/admob@6
 
@@ -72,8 +70,6 @@ jobs:
           MANIFEST=android/app/src/main/AndroidManifest.xml
           grep -q "com.google.android.gms.ads.APPLICATION_ID" $MANIFEST || sed -i 's#</application>#    <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-9679185953696845~6461623956"/>\n    </application>#' $MANIFEST
           grep -q "ca-app-pub-9679185953696845~6461623956" $MANIFEST
-          grep -q "android.permission.RECORD_AUDIO" $MANIFEST || sed -i 's#</manifest>#    <uses-permission android:name="android.permission.RECORD_AUDIO"/>\n</manifest>#' $MANIFEST
-          grep -q "android.speech.RecognitionService" $MANIFEST || sed -i 's#</manifest>#    <queries><intent><action android:name="android.speech.RecognitionService"/></intent></queries>\n</manifest>#' $MANIFEST
           mkdir -p android/app/src/main/assets/public
           cp -f www/index.html android/app/src/main/assets/public/index.html
 
