@@ -337,11 +337,11 @@
           <button type="button" class="pill active" id="typeExpense">Expense</button>
           <button type="button" class="pill" id="typeIncome">Income</button>
         </div>
-        <button type="button" class="btn" id="micBtn" style="margin-bottom:12px;">🎤 Speak to add</button>
         <label class="muted">Amount</label>
         <input class="input" id="txAmount" type="number" step="0.01" inputmode="decimal" placeholder="0.00" />
         <label class="muted" id="categoryLabel">Expense Items</label>
         <div class="cat-grid" id="categoryGrid"></div>
+        <button type="button" class="btn-danger-sm" id="deleteItemBtn" style="margin:8px 0 12px;"></button>
         <label class="muted">Item Image (optional)</label>
         <input class="input" id="txPhotoInput" type="file" accept="image/*" style="padding:9px;" />
         <div class="photo-preview" id="txPhotoPreview">
@@ -772,16 +772,20 @@
       }
 
       const imgTried = new Set();
-      // find a picture on Wikipedia for items the user added
+      const ART_WORDS = { food: 'fork and knife plate', shopping: 'shopping bags', bills: 'receipt', transport: 'automobile', temple: 'hindu temple', cloths: 'clothes', clothes: 't-shirt', sip: 'chart increasing', gold: 'coin', drink: 'tropical drink', recharge: 'mobile phone', vegetable: 'broccoli', salary: 'money bag', rent: 'house', petrol: 'fuel pump', medicine: 'pill', school: 'school' };
+      // find a cartoon picture for each item
       async function findCatImage(cat) {
-        const builtIn = EXP_CATS.concat(INC_CATS).some(c => c.name === cat.name);
-        if (builtIn || cat.img || imgTried.has(cat.name)) return;
+        if (cat.art || imgTried.has(cat.name)) return;
         imgTried.add(cat.name);
+        const name = cat.name.trim().toLowerCase();
         try {
-          const res = await fetch('https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=5&prop=pageimages&piprop=thumbnail&pithumbsize=200&pilicense=free&gsrsearch=' + encodeURIComponent(cat.name));
-          const pages = Object.values((await res.json()).query?.pages || {}).sort((a, b) => a.index - b.index);
-          const hit = pages.find(p => p.thumbnail);
-          if (hit) { cat.img = hit.thumbnail.source; persist(); renderCategories(); }
+          for (const q of [ART_WORDS[name] || name, name.split(' ').pop().replace(/s$/, '')]) {
+            const res = await fetch('https://api.iconify.design/search?limit=32&prefixes=fluent-emoji,noto&query=' + encodeURIComponent(q));
+            const icons = (await res.json()).icons || [];
+            const wanted = q.replace(/ /g, '-');
+            const hit = icons.find(i => i.split(':')[1] === wanted) || icons[0];
+            if (hit) { cat.art = 'https://api.iconify.design/' + hit.replace(':', '/') + '.svg'; persist(); renderCategories(); return; }
+          }
         } catch (e) { imgTried.delete(cat.name); }
       }
 
@@ -790,10 +794,18 @@
         if (!cats.some(c => c.name === selectedCategory)) selectedCategory = cats[0].name;
         $('categoryLabel').textContent = (selectedType === 'income' ? 'Income Items (' : 'Expense Items (') + cats.length + ')';
         const g = $('categoryGrid'); g.innerHTML = '';
+        $('deleteItemBtn').textContent = '\u{1F5D1} Delete "' + selectedCategory + '"';
+        $('deleteItemBtn').onclick = () => {
+          if (cats.length < 2) return toast('Keep at least one item');
+          if (!confirm('Delete the item "' + selectedCategory + '"? Saved entries will stay.')) return;
+          cats.splice(cats.findIndex(c => c.name === selectedCategory), 1);
+          selectedCategory = cats[0].name;
+          persist(); renderCategories(); renderAll(); toast('Item deleted');
+        };
         cats.forEach(cat => {
           const b = document.createElement('button'); b.type = 'button';
           b.className = 'cat-btn' + (cat.name === selectedCategory ? ' active' : '');
-          b.innerHTML = '<span class="cat-icon">' + (cat.img ? '<img src="' + cat.img + '" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;" />' : cat.icon === '📦' ? '<b style="font-size:20px;color:var(--accent);">' + cat.name.charAt(0).toUpperCase() + '</b>' : cat.icon) + '</span><span>' + cat.name + '</span>';
+          b.innerHTML = '<span class="cat-icon">' + (cat.art ? '<img src="' + cat.art + '" alt="" style="width:80%;height:80%;object-fit:contain;" />' : cat.icon === '📦' ? '<b style="font-size:20px;color:var(--accent);">' + cat.name.charAt(0).toUpperCase() + '</b>' : cat.icon) + '</span><span>' + cat.name + '</span>';
           const pic = b.querySelector('img');
           if (pic) pic.onerror = () => { pic.parentNode.textContent = cat.icon === '📦' ? cat.name.charAt(0).toUpperCase() : cat.icon; };
           findCatImage(cat);
@@ -1036,36 +1048,12 @@
           b.closest('.tx-row').remove();
           persist(); renderAll(); toast('Deleted');
         });
-        $('micBtn').onclick = async () => {
-          const SR = window.Capacitor?.Plugins?.SpeechRecognition;
-          if (!SR) return toast('Voice is not available');
-          try {
-            if (!(await SR.available()).available) return toast('Voice is not available on this phone');
-            if ((await SR.requestPermissions()).speechRecognition !== 'granted') return toast('Allow the microphone to use voice');
-            const r = await SR.start({ language: 'en-IN', maxResults: 1, popup: true, partialResults: false, prompt: 'Say: spent 200 on lunch' });
-            if (r && r.matches && r.matches[0]) fillFromSpeech(r.matches[0]);
-          } catch (e) { console.error(e); toast('Did not hear that, try again'); }
-        };
-        function fillFromSpeech(text) {
-          const t = text.toLowerCase().replace(/(\d),(?=\d)/g, '$1');
-          const m = t.match(/(\d+(?:\.\d+)?)\s*(k\b|thousand|lakh)?/);
-          const income = /\b(income|salary|received|earned|got|bonus)\b/.test(t);
-          $(income ? 'typeIncome' : 'typeExpense').click();
-          const cats = ((income ? state.incomeCats : state.expenseCats) || []).map(c => c.name);
-          const words = { food: /lunch|dinner|breakfast|tea|coffee|snack/, transport: /bus|train|auto|taxi|petrol|fuel/, bills: /electricity|recharge|rent|water|internet/, shopping: /shirt|clothes|shoes|shopping/, salary: /salary/ };
-          const cat = cats.find(c => t.includes(c.toLowerCase())) || cats.find(c => words[c.toLowerCase()]?.test(t));
-          if (cat) { selectedCategory = cat; renderCategories(); }
-          if (m) $('txAmount').value = Number(m[1]) * (m[2] === 'lakh' ? 100000 : m[2] ? 1000 : 1);
-          $('txNote').value = text;
-          $('txNote').oninput();
-          toast(m ? 'Check ' + selectedCategory + ', then tap Save' : 'Amount not heard, please type it');
-        }
         $('saveTxBtn').onclick = () => {
           const amt = parseFloat($('txAmount').value); if (!amt || amt <= 0) return toast('Enter a valid amount');
           const ds = $('txDate').value || (state.year + '-' + String(state.monthIndex + 1).padStart(2, '0') + '-22');
           const d = new Date(ds);
           const noteVal = $('txNote').value.trim();
-          const catImg = (selectedType === 'income' ? state.incomeCats : state.expenseCats).find(c => c.name === selectedCategory)?.img;
+          const catImg = (selectedType === 'income' ? state.incomeCats : state.expenseCats).find(c => c.name === selectedCategory)?.art;
           const finalPhoto = (userUploadedPhoto && pendingPhoto) || catImg || pendingPhoto || generateAutoBadgeImage(noteVal || selectedCategory, autoIconForText(noteVal || selectedCategory, selectedType));
           state.txs.push({ id: Date.now(), type: selectedType, amount: amt, category: selectedCategory, date: ds, monthIndex: d.getMonth(), year: d.getFullYear(), note: noteVal, photo: finalPhoto });
           userUploadedPhoto = false;
