@@ -249,13 +249,7 @@
   </style>
 </head>
 <body>
-  <div class="ad-slot-top" id="adSlotTop">
-    <div class="ad-placeholder">
-      <span style="color:#2563eb;">Nice job!</span>
-      <span><span class="ad-badge">Test Ad</span> 320x50 Banner</span>
-      <span>AdMob</span>
-    </div>
-  </div>
+  <div class="ad-slot-top" id="adSlotTop"></div>
 
   <header id="mm-top-header">
     <div class="brand-left">
@@ -343,6 +337,7 @@
           <button type="button" class="pill active" id="typeExpense">Expense</button>
           <button type="button" class="pill" id="typeIncome">Income</button>
         </div>
+        <button type="button" class="btn" id="micBtn" style="margin-bottom:12px;">🎤 Speak to add</button>
         <label class="muted">Amount</label>
         <input class="input" id="txAmount" type="number" step="0.01" inputmode="decimal" placeholder="0.00" />
         <label class="muted" id="categoryLabel">Expense Items</label>
@@ -460,6 +455,7 @@
         <label class="muted" id="regContactLabel">Email address</label>
         <input class="input" id="regContactInput" type="email" placeholder="you@example.com" />
         <button type="button" class="btn" id="sendOtpBtn">Send OTP</button>
+          <div class="muted" style="margin:8px 0;font-size:13px;">📩 OTP not in Inbox? Check your Spam folder.</div>
         <div id="otpBox" style="display:none;margin-top:14px;">
           <label class="muted">Enter 6-digit OTP</label>
           <input class="input" id="otpCodeInput" type="number" inputmode="numeric" placeholder="123456" />
@@ -532,6 +528,9 @@
         <button type="button" class="btn-sm" id="toggleThemeBtn">Toggle</button>
       </div>
       <button type="button" class="btn" id="saveProfileBtn">Save Profile</button>
+        <button type="button" class="btn" id="backupBtn">Backup</button>
+        <button type="button" class="btn" id="restoreBtn" style="margin-top:8px;margin-bottom:8px;">Restore</button>
+        <input type="file" id="restoreFile" style="display:none">
       <button type="button" class="btn-ghost" id="signOutBtn">Sign Out (Direct Login Next Time)</button>
     </div>
   </div>
@@ -579,7 +578,7 @@
       const PAGES = ['home', 'add', 'reports', 'budget', 'goals'];
       const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
       const SHORT_M = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-      const SHARE_URL = 'https://github.com/vishalredkar8770/money-manager-apk';
+      const SHARE_URL = 'https://drive.google.com/file/d/1LbwFU_F_JmcXq9MRkEPpmFsdDho56NrB/view?usp=sharing';
       const STATE_KEY = 'mm_state_v5';
       const AUTH_KEY = 'mm_auth_v5';
 
@@ -772,6 +771,20 @@
         $('authGate').classList.add('open');
       }
 
+      const imgTried = new Set();
+      // find a picture on Wikipedia for items the user added
+      async function findCatImage(cat) {
+        const builtIn = EXP_CATS.concat(INC_CATS).some(c => c.name === cat.name);
+        if (builtIn || cat.img || imgTried.has(cat.name)) return;
+        imgTried.add(cat.name);
+        try {
+          const res = await fetch('https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=5&prop=pageimages&piprop=thumbnail&pithumbsize=200&pilicense=free&gsrsearch=' + encodeURIComponent(cat.name));
+          const pages = Object.values((await res.json()).query?.pages || {}).sort((a, b) => a.index - b.index);
+          const hit = pages.find(p => p.thumbnail);
+          if (hit) { cat.img = hit.thumbnail.source; persist(); renderCategories(); }
+        } catch (e) { imgTried.delete(cat.name); }
+      }
+
       function renderCategories() {
         const cats = selectedType === 'income' ? state.incomeCats : state.expenseCats;
         if (!cats.some(c => c.name === selectedCategory)) selectedCategory = cats[0].name;
@@ -780,7 +793,10 @@
         cats.forEach(cat => {
           const b = document.createElement('button'); b.type = 'button';
           b.className = 'cat-btn' + (cat.name === selectedCategory ? ' active' : '');
-          b.innerHTML = '<span class="cat-icon">' + cat.icon + '</span><span>' + cat.name + '</span>';
+          b.innerHTML = '<span class="cat-icon">' + (cat.img ? '<img src="' + cat.img + '" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;" />' : cat.icon === '📦' ? '<b style="font-size:20px;color:var(--accent);">' + cat.name.charAt(0).toUpperCase() + '</b>' : cat.icon) + '</span><span>' + cat.name + '</span>';
+          const pic = b.querySelector('img');
+          if (pic) pic.onerror = () => { pic.parentNode.textContent = cat.icon === '📦' ? cat.name.charAt(0).toUpperCase() : cat.icon; };
+          findCatImage(cat);
           b.onclick = () => { selectedCategory = cat.name; renderCategories(); };
           g.appendChild(b);
         });
@@ -808,7 +824,7 @@
         $('mrTxList').innerHTML = txs.slice().reverse().map(t =>
           '<div class="tx-row"><div class="tx-left">' + (t.photo ? '<img class="tx-thumb" src="' + t.photo + '" />' : '<div class="tx-icon-box">' + catIcon(t.type, t.category) + '</div>') +
           '<div><strong>' + t.category + '</strong><div class="muted">' + (t.note || t.date) + '</div></div></div>' +
-          '<strong style="color:' + (t.type === 'income' ? 'var(--ok)' : 'var(--warn)') + ';">' + (t.type === 'income' ? '+' : '-') + fmt(t.amount) + '</strong></div>'
+          '<strong style="color:' + (t.type === 'income' ? 'var(--ok)' : 'var(--warn)') + ';">' + (t.type === 'income' ? '+' : '-') + fmt(t.amount) + '</strong><button type="button" class="btn-danger-sm" data-txdel="' + t.id + '">Delete</button></div>'
         ).join('') || '<div class="muted">No transactions.</div>';
         $('monthReportModal').classList.add('open');
       }
@@ -868,7 +884,7 @@
         $('recentTxList').innerHTML = mTxs.slice().reverse().slice(0, 8).map(t =>
           '<div class="tx-row"><div class="tx-left">' + (t.photo ? '<img class="tx-thumb" src="' + t.photo + '" />' : '<div class="tx-icon-box">' + catIcon(t.type, t.category) + '</div>') +
           '<div><strong>' + t.category + '</strong><div class="muted">' + (t.note || t.date) + '</div></div></div>' +
-          '<strong style="color:' + (t.type === 'income' ? 'var(--ok)' : 'var(--warn)') + ';">' + (t.type === 'income' ? '+' : '-') + fmt(t.amount) + '</strong></div>'
+          '<strong style="color:' + (t.type === 'income' ? 'var(--ok)' : 'var(--warn)') + ';">' + (t.type === 'income' ? '+' : '-') + fmt(t.amount) + '</strong><button type="button" class="btn-danger-sm" data-txdel="' + t.id + '">Delete</button></div>'
         ).join('') || '<div class="muted">No transactions for this month yet.</div>';
 
         $('budgetLimitLabel').textContent = fmt(state.budget); $('budgetSpentLabel').textContent = fmt(exp);
@@ -1013,12 +1029,44 @@
           $('txPhotoImg').src = pendingPhoto;
           $('txPhotoPreview').classList.add('show');
         };
+        document.addEventListener('click', (e) => {
+          const b = e.target.closest('[data-txdel]');
+          if (!b || !confirm('Delete this item?')) return;
+          state.txs = state.txs.filter(t => String(t.id) !== b.dataset.txdel);
+          b.closest('.tx-row').remove();
+          persist(); renderAll(); toast('Deleted');
+        });
+        $('micBtn').onclick = async () => {
+          const SR = window.Capacitor?.Plugins?.SpeechRecognition;
+          if (!SR) return toast('Voice is not available');
+          try {
+            if (!(await SR.available()).available) return toast('Voice is not available on this phone');
+            if ((await SR.requestPermissions()).speechRecognition !== 'granted') return toast('Allow the microphone to use voice');
+            const r = await SR.start({ language: 'en-IN', maxResults: 1, popup: true, partialResults: false, prompt: 'Say: spent 200 on lunch' });
+            if (r && r.matches && r.matches[0]) fillFromSpeech(r.matches[0]);
+          } catch (e) { console.error(e); toast('Did not hear that, try again'); }
+        };
+        function fillFromSpeech(text) {
+          const t = text.toLowerCase().replace(/(\d),(?=\d)/g, '$1');
+          const m = t.match(/(\d+(?:\.\d+)?)\s*(k\b|thousand|lakh)?/);
+          const income = /\b(income|salary|received|earned|got|bonus)\b/.test(t);
+          $(income ? 'typeIncome' : 'typeExpense').click();
+          const cats = ((income ? state.incomeCats : state.expenseCats) || []).map(c => c.name);
+          const words = { food: /lunch|dinner|breakfast|tea|coffee|snack/, transport: /bus|train|auto|taxi|petrol|fuel/, bills: /electricity|recharge|rent|water|internet/, shopping: /shirt|clothes|shoes|shopping/, salary: /salary/ };
+          const cat = cats.find(c => t.includes(c.toLowerCase())) || cats.find(c => words[c.toLowerCase()]?.test(t));
+          if (cat) { selectedCategory = cat; renderCategories(); }
+          if (m) $('txAmount').value = Number(m[1]) * (m[2] === 'lakh' ? 100000 : m[2] ? 1000 : 1);
+          $('txNote').value = text;
+          $('txNote').oninput();
+          toast(m ? 'Check ' + selectedCategory + ', then tap Save' : 'Amount not heard, please type it');
+        }
         $('saveTxBtn').onclick = () => {
           const amt = parseFloat($('txAmount').value); if (!amt || amt <= 0) return toast('Enter a valid amount');
           const ds = $('txDate').value || (state.year + '-' + String(state.monthIndex + 1).padStart(2, '0') + '-22');
           const d = new Date(ds);
           const noteVal = $('txNote').value.trim();
-          const finalPhoto = pendingPhoto || generateAutoBadgeImage(noteVal || selectedCategory, autoIconForText(noteVal || selectedCategory, selectedType));
+          const catImg = (selectedType === 'income' ? state.incomeCats : state.expenseCats).find(c => c.name === selectedCategory)?.img;
+          const finalPhoto = (userUploadedPhoto && pendingPhoto) || catImg || pendingPhoto || generateAutoBadgeImage(noteVal || selectedCategory, autoIconForText(noteVal || selectedCategory, selectedType));
           state.txs.push({ id: Date.now(), type: selectedType, amount: amt, category: selectedCategory, date: ds, monthIndex: d.getMonth(), year: d.getFullYear(), note: noteVal, photo: finalPhoto });
           userUploadedPhoto = false;
           $('txAmount').value = ''; $('txNote').value = ''; pendingPhoto = ''; $('txPhotoInput').value = ''; $('txPhotoPreview').classList.remove('show');
@@ -1070,6 +1118,29 @@
         $('closeProfileBtn').onclick = () => $('profileModal').classList.remove('open');
         $('toggleThemeBtn').onclick = () => { auth.dark = !auth.dark; persist(); renderAll(); };
         $('saveProfileBtn').onclick = () => { auth.name = $('profileNameInput').value.trim() || 'User'; persist(); renderAll(); $('profileModal').classList.remove('open'); toast('Profile saved'); };
+        $('backupBtn').onclick = async () => {
+          try {
+            const P = window.Capacitor.Plugins;
+            const name = 'money-manager-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+            const file = await P.Filesystem.writeFile({ path: name, data: JSON.stringify({ app: 'money-manager', state }), directory: 'CACHE', encoding: 'utf8' });
+            await P.Share.share({ title: name, files: [file.uri] });
+          } catch (e) { console.error(e); toast('Backup not completed'); }
+        };
+        $('restoreBtn').onclick = () => $('restoreFile').click();
+        $('restoreFile').onchange = async () => {
+          const f = $('restoreFile').files[0];
+          $('restoreFile').value = '';
+          if (!f) return;
+          try {
+            const d = JSON.parse(await f.text());
+            if (d.app !== 'money-manager' || !Array.isArray(d.state?.txs)) throw new Error('wrong file');
+            if (!confirm('Replace the entries on this phone with this backup?')) return;
+            Object.assign(state, d.state);
+            persist();
+            location.reload();
+          } catch (e) { console.error(e); toast('This is not a valid backup file'); }
+        };
+
         $('signOutBtn').onclick = () => { auth.loggedIn = false; persist(); $('profileModal').classList.remove('open'); showGate(auth.registeredContact ? 'direct' : 'register'); };
 
         // Back button / history & direct Exit / Resume prompt
@@ -1130,5 +1201,46 @@
       });
     })();
   </script>
+<script>
+(async function () {
+  var AdMob = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AdMob;
+  if (!AdMob) return;
+  var TESTING = false; // true shows test ads
+  try {
+    await AdMob.initialize();
+    await AdMob.showBanner({
+      adId: TESTING ? 'ca-app-pub-3940256099942544/6300978111' : 'ca-app-pub-9679185953696845/6326405930',
+      adSize: 'BANNER',
+      position: 'TOP_CENTER',
+      margin: 0,
+      isTesting: TESTING
+    });
+  } catch (e) { console.error(e); }
+})();
+</script>
+<script>
+(function () {
+  var P = window.Capacitor && window.Capacitor.Plugins;
+  var N = P && P.LocalNotifications;
+  if (!N) return;
+  // every time the app is used, move the reminder to 24 hours from now
+  async function remind() {
+    try {
+      var perm = await N.checkPermissions();
+      if (perm.display !== 'granted') perm = await N.requestPermissions();
+      if (perm.display !== 'granted') return;
+      await N.cancel({ notifications: [{ id: 1 }] });
+      await N.schedule({ notifications: [{
+        id: 1,
+        title: 'Money Manager',
+        body: 'Don\u2019t forget to add your expenses today.',
+        schedule: { at: new Date(Date.now() + 24 * 60 * 60 * 1000), allowWhileIdle: true }
+      }] });
+    } catch (e) { console.error(e); }
+  }
+  remind();
+  if (P.App) P.App.addListener('appStateChange', remind);
+})();
+</script>
 </body>
 </html>
