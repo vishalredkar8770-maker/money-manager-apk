@@ -797,7 +797,7 @@
         $('deleteItemBtn').textContent = '\u{1F5D1} Delete "' + selectedCategory + '"';
         $('deleteItemBtn').onclick = () => {
           if (cats.length < 2) return toast('Keep at least one item');
-          if (!confirm('Delete the item "' + selectedCategory + '"? Saved entries will stay.')) return;
+          if (!confirm('Delete the item "' + selectedCategory + '"?')) return;
           cats.splice(cats.findIndex(c => c.name === selectedCategory), 1);
           selectedCategory = cats[0].name;
           persist(); renderCategories(); renderAll(); toast('Item deleted');
