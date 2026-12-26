@@ -784,7 +784,7 @@
             const icons = (await res.json()).icons || [];
             const wanted = q.replace(/ /g, '-');
             const hit = icons.find(i => i.split(':')[1] === wanted) || icons[0];
-            if (hit) { cat.art = 'https://api.iconify.design/' + hit.replace(':', '/') + '.svg'; persist(); renderCategories(); return; }
+            if (hit) { cat.art = 'https://api.iconify.design/' + hit.replace(':', '/') + '.svg'; persist(); renderCategories(); renderAll(); return; }
           }
         } catch (e) { imgTried.delete(cat.name); }
       }
@@ -865,6 +865,16 @@
         return state.months[key] || (state.months[key] = { budget: 0, cats: {} });
       }
 
+      // category budgets: a month without its own copies the latest earlier month
+      function catLimits() {
+        const num = k => { const p = k.split('-'); return p[0] * 12 + Number(p[1]); };
+        const cur = state.year * 12 + state.monthIndex;
+        const key = Object.keys(state.months || {})
+          .filter(k => num(k) <= cur && Object.keys(state.months[k].cats || {}).length)
+          .sort((a, b) => num(b) - num(a))[0];
+        return key ? state.months[key].cats : {};
+      }
+
       function renderAll() {
         document.body.classList.toggle('dark', Boolean(auth.dark));
         $('monthLabel').textContent = MONTHS[state.monthIndex] + ' ' + state.year;
@@ -919,14 +929,16 @@
 
         $('categoryBudgets').innerHTML = state.expenseCats.map(c => {
           const sp = mTxs.filter(t => t.type === 'expense' && t.category === c.name).reduce((s, t) => s + t.amount, 0);
-          const lim = Number(monthData().cats[c.name] || 0), cp = lim > 0 ? Math.min(100, (sp / lim) * 100) : 0;
-          return '<div class="card"><div class="row-between"><b>' + c.icon + ' ' + c.name + '</b>' +
+          const lim = Number(catLimits()[c.name] || 0), cp = lim > 0 ? Math.min(100, (sp / lim) * 100) : 0;
+          return '<div class="card"><div class="row-between"><b>' + (c.art ? '<img src="' + c.art + '" alt="" style="width:28px;height:28px;vertical-align:middle;" />' : c.icon) + ' ' + c.name + '</b>' +
             '<input class="budget-cat-input" data-cat="' + c.name + '" type="number" value="' + (lim || '') + '" placeholder="0" /></div>' +
             '<div class="progress-track"><div class="progress-fill ' + (lim > 0 && sp > lim ? 'over' : '') + '" style="width:' + cp + '%;"></div></div>' +
             '<div class="row-between muted" style="margin-top:6px;"><span>' + fmt(sp) + ' spent</span><span>' + (lim > 0 && sp > lim ? '<span class="over-badge">Over budget</span>' : fmt(Math.max(0, lim - sp)) + ' left') + '</span></div></div>';
         }).join('');
         document.querySelectorAll('.budget-cat-input').forEach(i => i.onchange = () => {
-          monthData().cats[i.dataset.cat] = Math.max(0, parseFloat(i.value) || 0); persist(); renderAll();
+          const m = monthData();
+          m.cats = Object.assign({}, catLimits());
+          m.cats[i.dataset.cat] = Math.max(0, parseFloat(i.value) || 0); persist(); renderAll();
         });
 
         $('goalsList').innerHTML = state.goals.map(g => {
