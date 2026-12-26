@@ -561,9 +561,9 @@
   <div class="modal-backdrop" id="exitResumeModal" style="align-items:center;z-index:250;">
     <div class="modal-sheet" style="max-width:360px;text-align:center;">
       <div style="font-size:18px;font-weight:800;margin-bottom:6px;">Exit Money Manager?</div>
-      <div class="muted" style="margin-bottom:16px;">Choose Resume to stay in the app or Exit to close.</div>
+      <div class="muted" style="margin-bottom:16px;">Rate the app or Exit to close. Tap outside to stay.</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-        <button type="button" class="btn-ghost" id="resumeAppBtn" style="margin-top:0;">Resume</button>
+        <button type="button" class="btn-ghost" id="resumeAppBtn" style="margin-top:0;">⭐ Rate</button>
         <button type="button" class="btn" id="exitAppBtn" style="background:linear-gradient(135deg,#dc2626,#ef4444);">Exit</button>
       </div>
     </div>
@@ -852,6 +852,19 @@
         });
       }
 
+      function monthData() {
+        state.months = state.months || {};
+        // move a budget saved by the old version into the current month, once
+        const oldCats = state.catBudgets || {};
+        if (state.budget || Object.keys(oldCats).length) {
+          const now = new Date();
+          state.months[now.getFullYear() + '-' + now.getMonth()] = { budget: state.budget || 0, cats: oldCats };
+          state.budget = 0; state.catBudgets = {};
+        }
+        const key = state.year + '-' + state.monthIndex;
+        return state.months[key] || (state.months[key] = { budget: 0, cats: {} });
+      }
+
       function renderAll() {
         document.body.classList.toggle('dark', Boolean(auth.dark));
         $('monthLabel').textContent = MONTHS[state.monthIndex] + ' ' + state.year;
@@ -861,11 +874,11 @@
         const mTxs = state.txs.filter(t => { const my = getTxMY(t); return my.m === state.monthIndex && my.y === state.year; });
         const inc = mTxs.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
         const exp = mTxs.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
-        const pct = state.budget > 0 ? Math.min(100, (exp / state.budget) * 100) : 0;
+        const pct = monthData().budget > 0 ? Math.min(100, (exp / monthData().budget) * 100) : 0;
 
         $('homeSpent').textContent = fmt(exp); $('homeBudgetPct').textContent = pct.toFixed(0) + '% used';
-        $('homeSpentSub').textContent = fmt(exp); $('homeBudgetOf').textContent = 'of ' + fmt(state.budget);
-        $('homeBudgetBar').style.width = pct + '%'; $('homeBudgetBar').classList.toggle('over', state.budget > 0 && exp > state.budget);
+        $('homeSpentSub').textContent = fmt(exp); $('homeBudgetOf').textContent = 'of ' + fmt(monthData().budget);
+        $('homeBudgetBar').style.width = pct + '%'; $('homeBudgetBar').classList.toggle('over', monthData().budget > 0 && exp > monthData().budget);
 
         $('donutValue').textContent = fmt(exp);
         let deg = 0; const segs = [];
@@ -899,21 +912,21 @@
           '<strong style="color:' + (t.type === 'income' ? 'var(--ok)' : 'var(--warn)') + ';">' + (t.type === 'income' ? '+' : '-') + fmt(t.amount) + '</strong><button type="button" class="btn-danger-sm" data-txdel="' + t.id + '">Delete</button></div>'
         ).join('') || '<div class="muted">No transactions for this month yet.</div>';
 
-        $('budgetLimitLabel').textContent = fmt(state.budget); $('budgetSpentLabel').textContent = fmt(exp);
-        $('budgetLeftLabel').textContent = fmt(Math.max(0, state.budget - exp)) + ' left';
-        $('budgetInput').value = state.budget || ''; $('budgetProgress').style.width = pct + '%';
-        $('budgetProgress').classList.toggle('over', state.budget > 0 && exp > state.budget);
+        $('budgetLimitLabel').textContent = fmt(monthData().budget); $('budgetSpentLabel').textContent = fmt(exp);
+        $('budgetLeftLabel').textContent = fmt(Math.max(0, monthData().budget - exp)) + ' left';
+        $('budgetInput').value = monthData().budget || ''; $('budgetProgress').style.width = pct + '%';
+        $('budgetProgress').classList.toggle('over', monthData().budget > 0 && exp > monthData().budget);
 
         $('categoryBudgets').innerHTML = state.expenseCats.map(c => {
           const sp = mTxs.filter(t => t.type === 'expense' && t.category === c.name).reduce((s, t) => s + t.amount, 0);
-          const lim = Number(state.catBudgets[c.name] || 0), cp = lim > 0 ? Math.min(100, (sp / lim) * 100) : 0;
+          const lim = Number(monthData().cats[c.name] || 0), cp = lim > 0 ? Math.min(100, (sp / lim) * 100) : 0;
           return '<div class="card"><div class="row-between"><b>' + c.icon + ' ' + c.name + '</b>' +
             '<input class="budget-cat-input" data-cat="' + c.name + '" type="number" value="' + (lim || '') + '" placeholder="0" /></div>' +
             '<div class="progress-track"><div class="progress-fill ' + (lim > 0 && sp > lim ? 'over' : '') + '" style="width:' + cp + '%;"></div></div>' +
             '<div class="row-between muted" style="margin-top:6px;"><span>' + fmt(sp) + ' spent</span><span>' + (lim > 0 && sp > lim ? '<span class="over-badge">Over budget</span>' : fmt(Math.max(0, lim - sp)) + ' left') + '</span></div></div>';
         }).join('');
         document.querySelectorAll('.budget-cat-input').forEach(i => i.onchange = () => {
-          state.catBudgets[i.dataset.cat] = Math.max(0, parseFloat(i.value) || 0); persist(); renderAll();
+          monthData().cats[i.dataset.cat] = Math.max(0, parseFloat(i.value) || 0); persist(); renderAll();
         });
 
         $('goalsList').innerHTML = state.goals.map(g => {
@@ -1060,7 +1073,7 @@
           $('txAmount').value = ''; $('txNote').value = ''; pendingPhoto = ''; $('txPhotoInput').value = ''; $('txPhotoPreview').classList.remove('show');
           persist(); renderAll(); toast('Transaction saved');
         };
-        $('saveBudgetBtn').onclick = () => { state.budget = Math.max(0, parseFloat($('budgetInput').value) || 0); persist(); renderAll(); toast('Budget saved'); };
+        $('saveBudgetBtn').onclick = () => { monthData().budget = Math.max(0, parseFloat($('budgetInput').value) || 0); persist(); renderAll(); toast('Budget saved'); };
         $('createGoalBtn').onclick = () => {
           const n = $('goalName').value.trim(), t = parseFloat($('goalTarget').value) || 0;
           if (!n || t <= 0) return toast('Enter goal name and target');
@@ -1139,6 +1152,7 @@
         } catch (e) {}
 
         function openExitResumePrompt() {
+          if ($('exitResumeModal').classList.contains('open')) return $('exitResumeModal').classList.remove('open');
           if (mmExiting) return;
           const openModal = document.querySelector('.modal-backdrop.open:not(#exitResumeModal)');
           if (openModal) {
@@ -1158,9 +1172,12 @@
 
         $('resumeAppBtn').onclick = () => {
           $('exitResumeModal').classList.remove('open');
-          toast('Resumed');
+          window.location.href = 'mailto:vishalredkar8770@gmail.com?subject=' + encodeURIComponent('Money Manager rating') + '&body=' + encodeURIComponent('My rating (1 to 5 stars): \nComment: ');
         };
 
+        $('exitResumeModal').onclick = (e) => {
+          if (e.target === $('exitResumeModal')) $('exitResumeModal').classList.remove('open');
+        };
         $('exitAppBtn').onclick = () => {
           mmExiting = true;
           $('exitResumeModal').classList.remove('open');
